@@ -4692,7 +4692,7 @@ dependencies = [
 
 [[package]]
 name = "whitehub"
-version = "0.2.5"
+version = "0.3.0"
 dependencies = [
  "ab_glyph",
  "hidapi",

@@ -1,6 +1,6 @@
 # Architecture
 
-How WhiteHub 0.2.5 is built. Reasons: [DECISIONS.md](DECISIONS.md). Device protocols: [PROTOCOLS.md](PROTOCOLS.md).
+How WhiteHub 0.3.0 is built. Reasons: [DECISIONS.md](DECISIONS.md). Device protocols: [PROTOCOLS.md](PROTOCOLS.md).
 
 One process in Rust (Tauri 2) for Windows and Linux. The user interface (SolidJS, TypeScript, Vite) runs in WebView2 or WebKitGTK, which exists only while the window is open. Everything that differs between the systems is in `platform/`.
 

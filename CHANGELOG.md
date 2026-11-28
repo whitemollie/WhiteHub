@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 0.3.0 — 2026-11-28
 
 - Linux: KDE Plasma and GNOME, with the battery strip in the panel through a widget or an extension and tray icons elsewhere
 - Linux: 2.4 GHz receivers through a udev rule, Bluetooth devices and controllers through UPower

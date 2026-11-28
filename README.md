@@ -8,7 +8,7 @@
 
 No vendor apps in the background. No drivers. No network access.
 
-![Release](https://img.shields.io/badge/release-v0.2.5-0078D4?style=flat-square)
+![Release](https://img.shields.io/badge/release-v0.3.0-0078D4?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%2011%20%7C%20Linux-0078D4?style=flat-square)
 ![License](https://img.shields.io/badge/license-GPL--3.0-22C55E?style=flat-square)
 [![CI](https://github.com/whitemollie/WhiteHub/actions/workflows/ci.yml/badge.svg)](https://github.com/whitemollie/WhiteHub/actions/workflows/ci.yml)
@@ -70,9 +70,6 @@ No vendor apps in the background. No drivers. No network access.
    - KDE Plasma: the strip appears left of the system tray;
    - GNOME: the extension is enabled; right after installing, sign out and in once first;
    - other desktops: battery levels are shown as tray icons.
-
-> [!NOTE]
-> Linux packages are attached to releases from the next version on. Until then, build from source: [CONTRIBUTING.md](CONTRIBUTING.md#linux).
 
 ## Find your device
 

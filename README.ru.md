@@ -8,7 +8,7 @@
 
 Без фирменных программ в фоне. Без драйверов. Без доступа в сеть.
 
-![Release](https://img.shields.io/badge/release-v0.2.5-0078D4?style=flat-square)
+![Release](https://img.shields.io/badge/release-v0.3.0-0078D4?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%2011%20%7C%20Linux-0078D4?style=flat-square)
 ![License](https://img.shields.io/badge/license-GPL--3.0-22C55E?style=flat-square)
 [![CI](https://github.com/whitemollie/WhiteHub/actions/workflows/ci.yml/badge.svg)](https://github.com/whitemollie/WhiteHub/actions/workflows/ci.yml)
@@ -72,9 +72,6 @@
    - KDE Plasma: полоска появится слева от трея;
    - GNOME: включится расширение; сразу после установки сначала один раз выйдите из сеанса и войдите снова;
    - в других оболочках заряд показывается иконками в трее.
-
-> [!NOTE]
-> Пакеты для Linux прикладываются к выпускам начиная со следующей версии. До тех пор их можно собрать из исходников: [CONTRIBUTING.md](CONTRIBUTING.md#linux).
 
 ## Как найти своё устройство
 
