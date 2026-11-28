@@ -11,20 +11,20 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent},
     AppHandle, Manager,
 };
-use windows_sys::Win32::UI::{
-    HiDpi::{GetDpiForSystem, GetSystemMetricsForDpi},
-    WindowsAndMessaging::SM_CXSMICON,
-};
 
 pub struct Trays {
     app_icon: TrayIcon,
     levels: Vec<(String, TrayIcon)>,
+    /// On Linux every icon carries the menu: AppIndicator shows no icon without one, and clicks on
+    /// the icon itself do not reach the app. Menu events go to the handler set on the app icon.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    menu: Menu<tauri::Wry>,
 }
 
 pub struct TrayState(pub Mutex<Option<Trays>>);
 
 pub fn icon_size() -> u32 {
-    unsafe { GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem()).clamp(16, 64) as u32 }
+    crate::platform::tray_icon_size()
 }
 
 pub fn fg(light_taskbar: bool) -> [u8; 3] {
@@ -68,7 +68,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<Trays> {
             }
         })
         .build(app)?;
-    Ok(Trays { app_icon, levels: Vec::new() })
+    Ok(Trays { app_icon, levels: Vec::new(), menu })
 }
 
 impl Trays {
@@ -88,13 +88,14 @@ impl Trays {
             if self.levels.iter().any(|(id, _)| *id == l.id) {
                 continue;
             }
-            let built = TrayIconBuilder::with_id(format!("level-{}", l.id))
-                .on_tray_icon_event(|tray, e| {
-                    if let TrayIconEvent::Click { button_state: MouseButtonState::Up, .. } = e {
-                        window::open(tray.app_handle(), None);
-                    }
-                })
-                .build(app);
+            let builder = TrayIconBuilder::with_id(format!("level-{}", l.id)).on_tray_icon_event(|tray, e| {
+                if let TrayIconEvent::Click { button_state: MouseButtonState::Up, .. } = e {
+                    window::open(tray.app_handle(), None);
+                }
+            });
+            #[cfg(target_os = "linux")]
+            let builder = builder.menu(&self.menu);
+            let built = builder.build(app);
             match built {
                 Ok(t) => self.levels.push((l.id.clone(), t)),
                 Err(e) => log::error!("[tray] cannot create icon for {}: {e}", l.id),

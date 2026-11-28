@@ -1,14 +1,26 @@
 //! Battery monitoring: device providers and the polling manager.
+#[cfg(windows)]
 pub mod bluetooth;
 pub mod hyperx;
 pub mod manager;
 pub mod provider;
 pub mod report;
 pub mod scanner;
+#[cfg(target_os = "linux")]
+pub mod upower;
 pub mod wlmouse;
+#[cfg(windows)]
 pub mod xinput;
 
 use serde::{Deserialize, Serialize};
+
+/// Scanners that discover devices through the operating system.
+pub fn scanners() -> Vec<Box<dyn scanner::Scanner>> {
+    #[cfg(windows)]
+    return vec![Box::new(bluetooth::Bluetooth), Box::new(xinput::XInput)];
+    #[cfg(target_os = "linux")]
+    return vec![Box::new(upower::UPower::default())];
+}
 
 /// Declaration order is display order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Default)]

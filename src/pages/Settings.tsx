@@ -1,5 +1,6 @@
 import { createSignal, Show } from "solid-js";
 import { api } from "../app/api";
+import { text } from "../app/platform";
 import { state, updateSettings } from "../app/store";
 import { Button, Row, Section, Segmented, Toggle } from "../components/Controls";
 
@@ -25,8 +26,8 @@ export function Settings() {
             onChange={(v) => updateSettings((x) => (x.pollIntervalMinutes = v), 0)}
           />
         </Row>
-        <Row title="Start with Windows" hint="Runs quietly in the background after sign-in.">
-          <Toggle label="Start with Windows" checked={s().autostart} onChange={(v) => updateSettings((x) => (x.autostart = v), 0)} />
+        <Row title={text().autostart} hint="Runs quietly in the background after sign-in.">
+          <Toggle label={text().autostart} checked={s().autostart} onChange={(v) => updateSettings((x) => (x.autostart = v), 0)} />
         </Row>
       </Section>
 

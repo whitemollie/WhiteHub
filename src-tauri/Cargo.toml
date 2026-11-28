@@ -18,8 +18,18 @@ tauri-plugin-notification = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 log = "0.4"
-hidapi = { version = "2", default-features = false, features = ["windows-native"] }
 ab_glyph = "0.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+hidapi = { version = "2", default-features = false, features = ["linux-native"] }
+libc = "0.2"
+# Already used by the notification and single-instance plugins; blocking API for UPower.
+zbus = "5"
+# Already used by hidapi; device add and remove events.
+udev = "0.9"
+
+[target.'cfg(windows)'.dependencies]
+hidapi = { version = "2", default-features = false, features = ["windows-native"] }
 windows-sys = { version = "0.59", features = [
   "Win32_Devices_DeviceAndDriverInstallation",
   "Win32_Devices_Properties",

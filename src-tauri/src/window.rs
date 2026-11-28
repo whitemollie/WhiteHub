@@ -1,14 +1,16 @@
 //! The popup window: created on demand above the notification area and *destroyed* when closed,
-//! so the WebView2 processes (~150 MB) exist only while the user looks at it.
+//! so the WebView processes (~150 MB) exist only while the user looks at it.
 //!
-//! WebView2 needs a visible window to render, but takes ~0.5 s to paint its first frame. The window
-//! is therefore first shown *cloaked* (DWM keeps it off screen) and revealed only once the page
-//! reports that it has painted. It then fades in as a whole (frame, shadow and content together)
-//! with a short upward slide, and fades out the same way. A translucent (acrylic) window skips the
-//! fade, because layered windows cannot show the acrylic backdrop.
+//! On Windows, WebView2 needs a visible window to render, but takes ~0.5 s to paint its first
+//! frame. The window is therefore first shown *cloaked* (DWM keeps it off screen) and revealed only
+//! once the page reports that it has painted. It then fades in as a whole (frame, shadow and
+//! content together) with a short upward slide, and fades out the same way. A translucent (acrylic)
+//! window skips the fade, because layered windows cannot show the acrylic backdrop. Platforms
+//! without these features show the window directly (`crate::platform::window`).
 use crate::{
     app::AppState,
     battery::manager::Cmd,
+    platform::window as native,
     settings::{Settings, ThemeMode},
 };
 use std::{
@@ -20,21 +22,7 @@ use std::{
 };
 use tauri::{
     window::{Color, Effect, EffectsBuilder},
-    AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
-};
-use windows_sys::Win32::{
-    Foundation::{HWND, POINT},
-    Graphics::{
-        Dwm::{DwmFlush, DwmSetWindowAttribute, DWMWA_CLOAK, DWMWA_TRANSITIONS_FORCEDISABLED},
-        Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST},
-    },
-    UI::{
-        HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI},
-        WindowsAndMessaging::{
-            GetCursorPos, GetWindowLongPtrW, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, LWA_ALPHA, SWP_ASYNCWINDOWPOS,
-            SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, WS_EX_LAYERED,
-        },
-    },
+    AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder,
 };
 
 pub const LABEL: &str = "main";
@@ -65,43 +53,6 @@ static FADES: AtomicBool = AtomicBool::new(true);
 static OPENED_AT: Mutex<Option<Instant>> = Mutex::new(None);
 /// Page the next window should start on; consumed by the UI's first `get_state`.
 static INITIAL_PAGE: Mutex<Option<String>> = Mutex::new(None);
-
-struct WorkArea {
-    left: i32,
-    top: i32,
-    right: i32,
-    bottom: i32,
-    scale: f64,
-}
-
-/// Work area of the monitor under the cursor (the user just clicked the taskbar there).
-fn cursor_work_area() -> Option<WorkArea> {
-    unsafe {
-        let mut p = POINT { x: 0, y: 0 };
-        GetCursorPos(&mut p);
-        let monitor = MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST);
-        let mut mi: MONITORINFO = std::mem::zeroed();
-        mi.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
-        if GetMonitorInfoW(monitor, &mut mi) == 0 {
-            return None;
-        }
-        let (mut dx, mut dy) = (96u32, 96u32);
-        GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dx, &mut dy);
-        let r = mi.rcWork;
-        Some(WorkArea { left: r.left, top: r.top, right: r.right, bottom: r.bottom, scale: f64::from(dx.max(96)) / 96.0 })
-    }
-}
-
-fn set_dwm_flag(w: &WebviewWindow, attribute: i32, on: bool) {
-    let Ok(hwnd) = w.hwnd() else { return };
-    let value: i32 = on.into();
-    unsafe { DwmSetWindowAttribute(hwnd.0 as _, attribute as u32, (&value as *const i32).cast(), 4) };
-}
-
-fn set_alpha(w: &WebviewWindow, alpha: u8) {
-    let Ok(hwnd) = w.hwnd() else { return };
-    unsafe { SetLayeredWindowAttributes(hwnd.0 as _, 0, alpha, LWA_ALPHA) };
-}
 
 fn background(s: &Settings) -> Color {
     let custom = s.appearance.colors.background.as_deref().and_then(|c| {
@@ -146,7 +97,9 @@ fn open_on_main(app: &AppHandle, page: Option<String>) {
         if !loading {
             PHASE.store(SHOWN, Ordering::SeqCst);
             if FADES.load(Ordering::SeqCst) {
-                set_alpha(&w, 255);
+                if let Some(h) = native::handle(&w) {
+                    h.set_alpha(255);
+                }
             }
             let _ = w.unminimize();
             let _ = w.show();
@@ -156,8 +109,8 @@ fn open_on_main(app: &AppHandle, page: Option<String>) {
     }
     let settings = state.settings();
     let page = page.unwrap_or_else(|| settings.ui.last_page.clone());
-    let translucent = settings.appearance.opacity < 0.999;
-    let area = cursor_work_area();
+    let translucent = native::CAN_BE_TRANSLUCENT && settings.appearance.opacity < 0.999;
+    let area = native::cursor_work_area(app);
     let height = area.as_ref().map_or(HEIGHT, |a| HEIGHT.min(f64::from(a.bottom - a.top) / a.scale - 2.0 * MARGIN));
     set_initial_page(page.clone());
     let mut b = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
@@ -186,7 +139,7 @@ fn open_on_main(app: &AppHandle, page: Option<String>) {
     };
     let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     PHASE.store(LOADING, Ordering::SeqCst);
-    FADES.store(!translucent, Ordering::SeqCst);
+    FADES.store(native::CAN_FADE && !translucent, Ordering::SeqCst);
     if let Ok(mut t) = OPENED_AT.lock() {
         *t = Some(Instant::now());
     }
@@ -197,8 +150,7 @@ fn open_on_main(app: &AppHandle, page: Option<String>) {
         let y = (a.bottom - outer.height as i32 - m).max(a.top);
         let _ = w.set_position(PhysicalPosition::new(x, y));
     }
-    set_dwm_flag(&w, DWMWA_TRANSITIONS_FORCEDISABLED, true);
-    set_dwm_flag(&w, DWMWA_CLOAK, true);
+    native::cloak(&w, true);
     let _ = w.show();
     let app2 = app.clone();
     std::thread::spawn(move || {
@@ -221,30 +173,24 @@ pub fn reveal(app: &AppHandle, reason: &'static str) {
             if PHASE.compare_exchange(LOADING, SHOWN, Ordering::SeqCst, Ordering::SeqCst).is_err() {
                 return;
             }
-            let (Ok(hwnd), Ok(pos)) = (w.hwnd(), w.outer_position()) else { return };
+            let Ok(pos) = w.outer_position() else { return };
             let slide = (SLIDE * w.scale_factor().unwrap_or(1.0)).round() as i32;
-            let raw = hwnd.0 as isize;
-            let fades = FADES.load(Ordering::SeqCst);
-            if fades {
-                let h = raw as HWND;
-                unsafe { SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_LAYERED as isize) };
-                set_alpha(&w, 0);
+            let fade = native::handle(&w).filter(|_| FADES.load(Ordering::SeqCst));
+            if let Some(h) = fade {
+                h.make_layered();
+                h.set_alpha(0);
             }
-            set_dwm_flag(&w, DWMWA_TRANSITIONS_FORCEDISABLED, false);
-            set_dwm_flag(&w, DWMWA_CLOAK, false);
+            native::cloak(&w, false);
             let _ = w.set_focus();
             let ms = OPENED_AT.lock().ok().and_then(|t| t.map(|t| t.elapsed().as_millis())).unwrap_or(0);
             log::info!("[window] revealed after {ms} ms ({reason})");
-            if fades {
+            if let Some(h) = fade {
                 let generation = GENERATION.load(Ordering::SeqCst);
                 std::thread::spawn(move || {
                     animate(FADE_IN, SHOWN, generation, |t| {
                         let eased = 1.0 - (1.0 - t).powi(3);
-                        let y = pos.y + (f64::from(slide) * (1.0 - eased)).round() as i32;
-                        unsafe {
-                            SetWindowPos(raw as HWND, std::ptr::null_mut(), pos.x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-                            SetLayeredWindowAttributes(raw as HWND, 0, (eased * 255.0).round() as u8, LWA_ALPHA);
-                        }
+                        h.move_to(pos.x, pos.y + (f64::from(slide) * (1.0 - eased)).round() as i32);
+                        h.set_alpha((eased * 255.0).round() as u8);
                     })
                 });
             }
@@ -265,11 +211,11 @@ fn animate(duration: Duration, phase: u8, generation: u64, step: impl Fn(f64)) -
         if t >= 1.0 {
             return true;
         }
-        unsafe { DwmFlush() };
+        native::wait_frame();
     }
 }
 
-/// Fades the window out, then destroys it to release WebView2.
+/// Fades the window out, then destroys it to release the WebView.
 pub fn close(app: &AppHandle) {
     let app2 = app.clone();
     let _ = app.run_on_main_thread(move || {
@@ -278,15 +224,13 @@ pub fn close(app: &AppHandle) {
         if was == CLOSING {
             return; // already fading out
         }
-        let Ok(hwnd) = w.hwnd() else { return };
-        let raw = hwnd.0 as isize;
-        let fades = FADES.load(Ordering::SeqCst) && was == SHOWN;
+        let fade = native::handle(&w).filter(|_| FADES.load(Ordering::SeqCst) && was == SHOWN);
         let generation = GENERATION.load(Ordering::SeqCst);
         std::thread::spawn(move || {
-            let duration = if fades { FADE_OUT } else { Duration::from_millis(1) };
+            let duration = if fade.is_some() { FADE_OUT } else { Duration::from_millis(1) };
             let done = animate(duration, CLOSING, generation, |t| {
-                if fades {
-                    unsafe { SetLayeredWindowAttributes(raw as HWND, 0, ((1.0 - t) * 255.0).round() as u8, LWA_ALPHA) };
+                if let Some(h) = fade {
+                    h.set_alpha(((1.0 - t) * 255.0).round() as u8);
                 }
             });
             if !done {

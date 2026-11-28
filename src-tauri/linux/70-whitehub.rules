@@ -1,0 +1,11 @@
+# WhiteHub: lets the user at the screen read the battery of the supported 2.4 GHz receivers
+# without administrator rights. Only these exact USB IDs; no other device is opened.
+# Install to /usr/lib/udev/rules.d/ (or /etc/udev/rules.d/), then:
+#   sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw
+
+# Mouse: receiver, and the mouse itself on its charging cable
+KERNEL=="hidraw*", ATTRS{idVendor}=="36a7", ATTRS{idProduct}=="a860", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="36a7", ATTRS{idProduct}=="a861", TAG+="uaccess"
+# Headset: dongle, and another revision of the dongle
+KERNEL=="hidraw*", ATTRS{idVendor}=="03f0", ATTRS{idProduct}=="06be", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="03f0", ATTRS{idProduct}=="02cc", TAG+="uaccess"

@@ -79,6 +79,7 @@ export interface Settings {
 export interface AppInfo {
   version: string;
   stripAvailable: boolean | null;
+  platform: "windows" | "linux";
 }
 
 export interface FullState {

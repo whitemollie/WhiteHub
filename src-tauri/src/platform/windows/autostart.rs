@@ -1,6 +1,6 @@
 //! Start with Windows through the Run key of the current user, which needs no administrator rights.
 //! The uninstaller removes the entry.
-use crate::system::wide;
+use super::wide;
 use windows_sys::Win32::{
     Foundation::ERROR_SUCCESS,
     System::Registry::{RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ},

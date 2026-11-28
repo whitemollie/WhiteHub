@@ -23,13 +23,25 @@
     "publisher": "WhiteHub",
     "category": "Utility",
     "shortDescription": "Battery monitor for wireless peripherals",
-    "longDescription": "WhiteHub shows the battery levels of wireless mice, headsets, Bluetooth devices and Xbox controllers on the Windows taskbar.",
+    "longDescription": "WhiteHub shows the battery levels of wireless mice, headsets, Bluetooth devices and game controllers on the taskbar.",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
     "windows": {
       "webviewInstallMode": { "type": "embedBootstrapper", "silent": true },
       "nsis": {
         "installMode": "currentUser",
         "installerHooks": "./windows/hooks.nsh"
+      }
+    },
+    "linux": {
+      "deb": {
+        "files": { "/usr/lib/udev/rules.d/70-whitehub.rules": "linux/70-whitehub.rules" },
+        "postInstallScript": "linux/postinst.sh",
+        "postRemoveScript": "linux/postrm.sh"
+      },
+      "rpm": {
+        "files": { "/usr/lib/udev/rules.d/70-whitehub.rules": "linux/70-whitehub.rules" },
+        "postInstallScript": "linux/postinst.sh",
+        "postRemoveScript": "linux/postrm.sh"
       }
     }
   }

@@ -47,6 +47,7 @@ impl Scanner for XInput {
                     kind: DeviceKind::Gamepad,
                     connected: true,
                     reading: Some(Reading::Step(level)),
+                    charging: false,
                 })
             })
             .collect()
@@ -68,7 +69,7 @@ mod tests {
 
     #[test]
     fn bluetooth_controllers_are_not_listed_twice() {
-        let pad = Scanned { id: "bt:x".into(), name: "Pad".into(), kind: DeviceKind::Gamepad, connected: true, reading: Some(Reading::Percent(50)) };
+        let pad = Scanned { id: "bt:x".into(), name: "Pad".into(), kind: DeviceKind::Gamepad, connected: true, reading: Some(Reading::Percent(50)), charging: false };
         assert!(XInput.scan(&[pad]).is_empty());
     }
 }

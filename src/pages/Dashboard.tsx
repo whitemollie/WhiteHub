@@ -1,5 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
 import { api } from "../app/api";
+import { isLinux, text } from "../app/platform";
 import { navigate, state } from "../app/store";
 import { DeviceCard } from "../components/DeviceCard";
 import { RefreshIcon } from "../components/Icons";
@@ -23,7 +24,7 @@ export function Dashboard() {
           <RefreshIcon />
         </button>
       </header>
-      <Show when={state.app?.stripAvailable === false && state.settings?.indicators.mode === "taskbar"}>
+      <Show when={!isLinux() && state.app?.stripAvailable === false && state.settings?.indicators.mode === "taskbar"}>
         <div class="notice">The taskbar strip could not be placed, so battery levels are shown as tray icons instead.</div>
       </Show>
       <div class="cards">
@@ -51,9 +52,9 @@ function EmptyState() {
       >
         <p>No device found yet. Connect one, it appears by itself:</p>
         <ul class="empty-list">
-          <li>Bluetooth: any device whose battery Windows shows</li>
+          <li>{text().emptyBluetooth}</li>
           <li>2.4 GHz dongle: supported models, see About</li>
-          <li>Xbox wireless controllers</li>
+          <li>{text().emptyGamepads}</li>
         </ul>
         <button type="button" class="link" onClick={() => navigate("devices")}>
           My device is missing

@@ -588,12 +588,12 @@ impl Worker {
         }
         let mut events = Vec::new();
         for slot in self.slots.iter_mut().filter(|s| s.provider.is_none() && s.cfg.enabled) {
-            let source = self.scanners.iter().find(|s| slot.snap.id.starts_with(s.prefix())).map_or("", |s| s.source());
+            let source = self.scanners.iter().find(|s| s.owns(&slot.snap.id)).map_or("", |s| s.source());
             let poll = match found.iter().find(|f| f.id == slot.snap.id) {
                 Some(f) if f.connected => {
                     slot.rename(&f.name, f.kind);
                     let outcome = match f.reading {
-                        Some(Reading::Percent(percent)) => Outcome::Battery { percent, charging: false, millivolts: None },
+                        Some(Reading::Percent(percent)) => Outcome::Battery { percent, charging: f.charging, millivolts: None },
                         Some(Reading::Step(level)) => Outcome::Step(level),
                         None => Outcome::Asleep,
                     };
@@ -764,7 +764,7 @@ mod tests {
     }
 
     fn earbuds(connected: bool, reading: Option<Reading>) -> Scanned {
-        Scanned { id: "bt:1".into(), name: "Earbuds".into(), kind: DeviceKind::Headset, connected, reading }
+        Scanned { id: "bt:1".into(), name: "Earbuds".into(), kind: DeviceKind::Headset, connected, reading, charging: false }
     }
 
     #[test]

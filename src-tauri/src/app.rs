@@ -1,15 +1,14 @@
 //! Application lifecycle: wiring of settings, battery manager, shell integration, tray and window.
 use crate::{
-    autostart,
     battery::{
-        bluetooth::Bluetooth,
+        self,
         hyperx::HyperX,
         manager::{Cmd, Manager},
         wlmouse::WlMouse,
-        xinput::XInput,
         DeviceKind, DeviceSnapshot,
     },
     commands, indicators, logging, notifications,
+    platform::{self, autostart},
     settings::{DeviceSettings, IndicatorMode, KnownDevice, Settings, Store},
     shell::{self, Shell, ShellEvent, StripModel},
     tray::{self, TrayState},
@@ -107,10 +106,11 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let h = app.clone();
     let manager = Manager::start(
         vec![Box::new(WlMouse::new()), Box::new(HyperX::new())],
-        vec![Box::new(Bluetooth), Box::new(XInput)],
+        battery::scanners(),
         &settings,
         Box::new(move |snaps, events| on_devices(&h, snaps, events)),
     );
+    let strip_available = shell.available();
     let trays = tray::create(app)?;
     app.manage(TrayState(Mutex::new(Some(trays))));
     app.manage(AppState {
@@ -119,7 +119,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         manager,
         shell,
         log_dir,
-        strip_available: Mutex::new(None),
+        strip_available: Mutex::new(strip_available),
         light_taskbar: AtomicBool::new(shell::taskbar_is_light()),
     });
     refresh_indicators(app);
@@ -305,10 +305,7 @@ pub fn apply_settings(app: &AppHandle, mut new: Settings) -> Result<Settings, St
 fn trim_memory_later(after: Duration) {
     std::thread::spawn(move || {
         std::thread::sleep(after);
-        unsafe {
-            use windows_sys::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
-            SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
-        }
+        platform::trim_memory();
     });
 }
 

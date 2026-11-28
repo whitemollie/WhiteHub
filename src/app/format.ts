@@ -1,4 +1,5 @@
 import type { Device, DeviceKind, Level, Settings } from "./api";
+import { text } from "./platform";
 
 export const KINDS: { value: DeviceKind; label: string }[] = [
   { value: "mouse", label: "Mouse" },
@@ -70,7 +71,7 @@ export function statusText(d: Device): string {
 /** Where the shown value comes from. Not a live stream: it is as old as the last reading. */
 export function sourceText(d: Device): string {
   if (d.status === "disabled") return "Monitoring off";
-  if (d.status === "online") return d.discovered ? "Reported by Windows" : "Read from device";
+  if (d.status === "online") return d.discovered ? text().reported : "Read from device";
   if (valueText(d) !== null) return "Last known value";
   if (d.status === "unknown") return "Waiting for first reading";
   return "No reading yet";

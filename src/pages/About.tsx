@@ -1,3 +1,4 @@
+import { text } from "../app/platform";
 import { state } from "../app/store";
 import { LogoMark } from "../components/Icons";
 
@@ -14,15 +15,15 @@ export function About() {
         </div>
       </div>
       <p class="about-text">
-        Shows the battery levels of wireless devices on the Windows taskbar. It runs locally: no accounts, no telemetry, no network requests.
+        {text().about} It runs locally: no accounts, no telemetry, no network requests.
       </p>
       <dl class="info-grid about-grid">
         <dt>Author</dt>
         <dd>whitemollie</dd>
         <dt>Supported</dt>
-        <dd>WLmouse Beast G · HyperX Cloud III S Wireless · Bluetooth devices whose battery Windows knows · Xbox controllers</dd>
+        <dd>WLmouse Beast G · HyperX Cloud III S Wireless · {text().supported}</dd>
         <dt>Method</dt>
-        <dd>Read-only queries for the 2.4 GHz models; for everything else the level Windows itself reports.</dd>
+        <dd>Read-only queries for the 2.4 GHz models; {text().method}</dd>
         <dt>Licence</dt>
         <dd>GPL-3.0, no warranty. Source and licence text are in the project repository.</dd>
         <dt>Credits</dt>

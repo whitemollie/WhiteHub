@@ -1,16 +1,9 @@
-//! Software rendering of the taskbar strip and tray icons.
-//!
-//! System fonts (Segoe UI Black/Bold, Segoe Fluent Icons) are memory-mapped rather than read into the
-//! heap, so they cost shared file-backed pages instead of private memory.
+//! Software rendering of the taskbar strip and tray icons, with fonts the platform provides
+//! (`crate::platform::fonts`).
 use super::icons::{draw_mark, draw_shape, mark_width, Shape};
-use crate::settings::ChargeMark;
+use crate::{platform::fonts as system_fonts, settings::ChargeMark};
 use ab_glyph::{Font, FontRef, PxScale, ScaleFont};
 use std::sync::OnceLock;
-use windows_sys::Win32::{
-    Foundation::{CloseHandle, GENERIC_READ, INVALID_HANDLE_VALUE},
-    Storage::FileSystem::{CreateFileW, GetFileSize, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, INVALID_FILE_SIZE, OPEN_EXISTING},
-    System::Memory::{CreateFileMappingW, MapViewOfFile, FILE_MAP_READ, PAGE_READONLY},
-};
 
 pub const GLYPH_MOUSE: char = '\u{E962}';
 pub const GLYPH_HEADPHONE: char = '\u{E7F6}';
@@ -83,44 +76,21 @@ pub struct Fonts {
     icons: Option<FontRef<'static>>,
 }
 
-fn map_font(name: &str) -> Option<&'static [u8]> {
-    let path = crate::system::windows_dir().join("Fonts").join(name);
-    let path: Vec<u16> = path.to_string_lossy().encode_utf16().chain(Some(0)).collect();
-    unsafe {
-        let file = CreateFileW(path.as_ptr(), GENERIC_READ, FILE_SHARE_READ, std::ptr::null(), OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, std::ptr::null_mut());
-        if file == INVALID_HANDLE_VALUE {
-            return None;
-        }
-        let size = GetFileSize(file, std::ptr::null_mut());
-        if size == 0 || size == INVALID_FILE_SIZE {
-            CloseHandle(file);
-            return None;
-        }
-        let mapping = CreateFileMappingW(file, std::ptr::null(), PAGE_READONLY, 0, 0, std::ptr::null());
-        CloseHandle(file);
-        if mapping.is_null() {
-            return None;
-        }
-        let view = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0);
-        CloseHandle(mapping); // the view keeps the mapping alive
-        if view.Value.is_null() {
-            return None;
-        }
-        // The view is intentionally never unmapped: fonts live for the whole process.
-        Some(std::slice::from_raw_parts(view.Value as *const u8, size as usize))
-    }
+/// First font of `names` that loads and parses.
+fn first_font(names: &[&str]) -> Option<FontRef<'static>> {
+    names.iter().find_map(|f| system_fonts::load(f).and_then(|b| FontRef::try_from_slice(b).ok()))
 }
 
 pub fn fonts() -> Option<&'static Fonts> {
     static FONTS: OnceLock<Option<Fonts>> = OnceLock::new();
     FONTS
         .get_or_init(|| {
-            let text = ["segoeuib.ttf", "segoeui.ttf"].iter().find_map(|f| map_font(f).and_then(|b| FontRef::try_from_slice(b).ok()));
-            let icons = ["SegoeIcons.ttf", "segmdl2.ttf"].iter().find_map(|f| map_font(f).and_then(|b| FontRef::try_from_slice(b).ok()));
+            let text = first_font(system_fonts::TEXT);
+            let icons = first_font(system_fonts::ICONS);
             if text.is_none() {
-                log::error!("[render] Segoe UI not found; indicators cannot be drawn");
+                log::error!("[render] no text font found; indicators cannot be drawn");
             }
-            let strip = map_font("seguibl.ttf").and_then(|b| FontRef::try_from_slice(b).ok());
+            let strip = first_font(system_fonts::STRIP);
             text.map(|text| Fonts { strip: strip.unwrap_or_else(|| text.clone()), text, icons })
         })
         .as_ref()

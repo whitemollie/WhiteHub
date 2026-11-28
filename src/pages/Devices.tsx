@@ -1,6 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
 import { api, type Device } from "../app/api";
 import { clock, KINDS, relativeTime, sourceText, statusText, statusTone, valueText } from "../app/format";
+import { text } from "../app/platform";
 import { deviceSettings, forgetDevice, now, state, updateSettings } from "../app/store";
 import { Button, Row, Section, Segmented, Slider, Toggle } from "../components/Controls";
 import { DeviceGlyph } from "../components/DeviceCard";
@@ -36,8 +37,7 @@ function MissingDevice() {
   return (
     <Section title="My device is missing">
       <p class="hint-box">
-        Bluetooth devices appear if Windows shows their battery under Settings, Bluetooth & devices. Devices with their own 2.4 GHz dongle appear if the
-        model is supported, see About.
+        {text().missing} Devices with their own 2.4 GHz dongle appear if the model is supported, see About.
       </p>
       <Show when={!state.devices.some((d) => d.id === "wlmouse" && d.known)}>
         <Row
@@ -135,14 +135,14 @@ function DeviceSection(props: { device: Device }) {
           <RefreshIcon size={14} /> {busy() ? "Refreshing…" : "Refresh now"}
         </Button>
         <Show when={d().discovered && d().status !== "online"}>
-          <Button variant="ghost" onClick={() => forgetDevice(d().id)} title="Remove from WhiteHub. The device stays paired in Windows.">
+          <Button variant="ghost" onClick={() => forgetDevice(d().id)} title={text().forget}>
             Forget
           </Button>
         </Show>
       </div>
       <div class="divider" />
-      <Row title="Show on taskbar" hint="Include this device in the battery indicator.">
-        <Toggle label="Show on taskbar" checked={cfg().showInIndicator} onChange={(v) => set((c) => (c.showInIndicator = v), 0)} />
+      <Row title={text().showInIndicator} hint="Include this device in the battery indicator.">
+        <Toggle label={text().showInIndicator} checked={cfg().showInIndicator} onChange={(v) => set((c) => (c.showInIndicator = v), 0)} />
       </Row>
       <Row title="Low battery alert" hint="One notification when the level drops to the threshold.">
         <Toggle label="Low battery alert" checked={cfg().notifyLow} onChange={(v) => set((c) => (c.notifyLow = v), 0)} />
@@ -162,7 +162,7 @@ function DeviceSection(props: { device: Device }) {
         />
       </Row>
       <Show when={d().discovered}>
-        <Row stack title="Device type" hint="Sets the icon, if Windows reports the wrong type.">
+        <Row stack title="Device type" hint={text().kind}>
           <Segmented label="Device type" value={d().kind} options={KINDS} onChange={(v) => set((c) => (c.kind = v), 0)} />
         </Row>
       </Show>

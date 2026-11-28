@@ -4,7 +4,7 @@ use crate::{
     battery::{manager::Cmd, DeviceSnapshot},
     logging,
     settings::Settings,
-    system, window,
+    platform, window,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
@@ -15,6 +15,8 @@ pub struct AppInfo {
     version: String,
     /// `null` while unknown, `false` if the taskbar strip could not be embedded.
     strip_available: Option<bool>,
+    /// "windows" or "linux", for texts and settings that differ.
+    platform: &'static str,
 }
 
 #[derive(Serialize)]
@@ -34,6 +36,7 @@ pub fn get_state(app: AppHandle, state: State<'_, AppState>) -> FullState {
         app: AppInfo {
             version: app.package_info().version.to_string(),
             strip_available: state.strip_available(),
+            platform: if cfg!(windows) { "windows" } else { "linux" },
         },
         initial_page: window::take_initial_page(),
     }
@@ -67,9 +70,9 @@ pub fn export_device_request(app: AppHandle, state: State<'_, AppState>) -> Resu
     state.manager.send(Cmd::Report(tx));
     let body = rx.recv_timeout(std::time::Duration::from_secs(10)).map_err(|_| "the devices did not answer in time")?;
     let text = format!(
-        "WhiteHub device request\nVersion: {}\nWindows build: {}\n\nDevice model (please fill in): \n\n{body}\nThis file contains no serial numbers, addresses or Bluetooth names.\nCheck it, then attach it to a device request.\n",
+        "WhiteHub device request\nVersion: {}\nSystem: {}\n\nDevice model (please fill in): \n\n{body}\nThis file contains no serial numbers, addresses or Bluetooth names.\nCheck it, then attach it to a device request.\n",
         app.package_info().version,
-        system::windows_build()
+        platform::os_version()
     );
     save_to_desktop(&app, "WhiteHub-device-request", &text)
 }
@@ -93,12 +96,7 @@ pub fn quit(app: AppHandle) {
 
 #[tauri::command]
 pub fn open_logs_folder(state: State<'_, AppState>) -> Result<(), String> {
-    explorer().arg(&state.log_dir).spawn().map(|_| ()).map_err(|e| e.to_string())
-}
-
-/// Explorer by absolute path: a bare name would be searched in the application folder first.
-fn explorer() -> std::process::Command {
-    std::process::Command::new(system::windows_dir().join("explorer.exe"))
+    platform::open_folder(&state.log_dir).map_err(|e| e.to_string())
 }
 
 /// Replaces the user's profile folder, so a report can be shared without revealing the user name.
@@ -107,10 +105,11 @@ fn redact(text: &str, profile: &str) -> String {
         return text.to_owned();
     }
     // JSON escapes backslashes, so cover both spellings.
-    text.replace(&profile.replace('\\', "\\\\"), "%USERPROFILE%").replace(profile, "%USERPROFILE%")
+    let to = platform::HOME_PLACEHOLDER;
+    text.replace(&profile.replace('\\', "\\\\"), to).replace(profile, to)
 }
 
-/// Writes a plain-text diagnostics report to the desktop and selects it in Explorer.
+/// Writes a plain-text diagnostics report to the desktop and shows it in the file manager.
 #[tauri::command]
 pub fn export_diagnostics(app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
     let mut settings = state.settings();
@@ -120,11 +119,11 @@ pub fn export_diagnostics(app: AppHandle, state: State<'_, AppState>) -> Result<
         }
     }
     let report = format!(
-        "WhiteHub diagnostics\nVersion: {}\nWindows build: {}\nExecutable: {}\nAutostart registered: {}\nStrip embedded: {:?}\n\n== Devices ==\n{}\n\n== Settings ==\n{}\n\n== Log ==\n{}",
+        "WhiteHub diagnostics\nVersion: {}\nSystem: {}\nExecutable: {}\nAutostart registered: {}\nStrip embedded: {:?}\n\n== Devices ==\n{}\n\n== Settings ==\n{}\n\n== Log ==\n{}",
         app.package_info().version,
-        system::windows_build(),
+        platform::os_version(),
         std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default(),
-        crate::autostart::is_enabled(),
+        platform::autostart::is_enabled(),
         state.strip_available(),
         serde_json::to_string_pretty(&state.manager.snapshots()).unwrap_or_default(),
         serde_json::to_string_pretty(&settings).unwrap_or_default(),
@@ -133,7 +132,7 @@ pub fn export_diagnostics(app: AppHandle, state: State<'_, AppState>) -> Result<
     save_to_desktop(&app, "WhiteHub-diagnostics", &report)
 }
 
-/// Saves a text file to the desktop (profile folder redacted) and selects it in Explorer.
+/// Saves a text file to the desktop (profile folder redacted) and shows it in the file manager.
 fn save_to_desktop(app: &AppHandle, name: &str, text: &str) -> Result<String, String> {
     let profile = app.path().home_dir().map(|p| p.display().to_string()).unwrap_or_default();
     let dir = app.path().desktop_dir().or_else(|_| app.path().download_dir()).map_err(|e| e.to_string())?;
@@ -141,7 +140,7 @@ fn save_to_desktop(app: &AppHandle, name: &str, text: &str) -> Result<String, St
     let path = dir.join(format!("{name}-{stamp}.txt"));
     std::fs::write(&path, redact(text, &profile)).map_err(|e| e.to_string())?;
     log::info!("[app] {name} exported");
-    let _ = explorer().arg(format!("/select,{}", path.display())).spawn();
+    platform::show_file(&path);
     Ok(path.display().to_string())
 }
 
@@ -155,7 +154,7 @@ mod tests {
         let text = "log C:\\Users\\Jane\\AppData json \"C:\\\\Users\\\\Jane\\\\x\"";
         let out = redact(text, profile);
         assert!(!out.contains("Jane"), "{out}");
-        assert_eq!(out.matches("%USERPROFILE%").count(), 2);
+        assert_eq!(out.matches(crate::platform::HOME_PLACEHOLDER).count(), 2);
         assert_eq!(redact("abc", ""), "abc");
     }
 }

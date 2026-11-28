@@ -1,6 +1,7 @@
 import { For, Show } from "solid-js";
 import { api, type Colors, type Colorize, type IconSet, type IndicatorMode, type ThemeMode } from "../app/api";
 import { DEFAULTS } from "../app/format";
+import { isLinux, text } from "../app/platform";
 import { state, updateSettings } from "../app/store";
 import { Button, ColorField, Row, Section, Segmented, Slider, Tiles } from "../components/Controls";
 import { DeviceGlyph } from "../components/DeviceCard";
@@ -31,7 +32,7 @@ export function Appearance() {
       <header class="page-head">
         <div>
           <h1>Appearance</h1>
-          <p class="muted">Theme, colours and the taskbar indicator.</p>
+          <p class="muted">Theme, colours and the battery indicator.</p>
         </div>
         <Button variant="ghost" onClick={resetAppearance}>
           Reset
@@ -50,24 +51,28 @@ export function Appearance() {
             onChange={(v) => updateSettings((s) => (s.appearance.mode = v), 0)}
           />
         </Row>
-        <Row title="Window transparency" hint="Below 100% the window uses the Windows acrylic backdrop. Applies when reopened.">
-          <Slider label="Window opacity" min={60} max={100} step={5} value={Math.round(a().opacity * 100)} format={(v) => `${v}%`} onInput={(v) => updateSettings((s) => (s.appearance.opacity = v / 100))} />
-        </Row>
+        <Show when={!isLinux()}>
+          <Row title="Window transparency" hint="Below 100% the window uses the Windows acrylic backdrop. Applies when reopened.">
+            <Slider label="Window opacity" min={60} max={100} step={5} value={Math.round(a().opacity * 100)} format={(v) => `${v}%`} onInput={(v) => updateSettings((s) => (s.appearance.opacity = v / 100))} />
+          </Row>
+        </Show>
       </Section>
 
-      <Section title="Taskbar indicator">
-        <StripPreview />
-        <Row title="Style" hint="Strip next to the tray, or one tray icon per device.">
-          <Segmented<IndicatorMode>
-            label="Indicator style"
-            value={ind().mode}
-            options={[
-              { value: "taskbar", label: "Taskbar strip" },
-              { value: "tray", label: "Tray icons" },
-            ]}
-            onChange={(v) => updateSettings((s) => (s.indicators.mode = v), 0)}
-          />
-        </Row>
+      <Section title={text().indicator}>
+        <Show when={!isLinux()}>
+          <StripPreview />
+          <Row title="Style" hint="Strip next to the tray, or one tray icon per device.">
+            <Segmented<IndicatorMode>
+              label="Indicator style"
+              value={ind().mode}
+              options={[
+                { value: "taskbar", label: "Taskbar strip" },
+                { value: "tray", label: "Tray icons" },
+              ]}
+              onChange={(v) => updateSettings((s) => (s.indicators.mode = v), 0)}
+            />
+          </Row>
+        </Show>
         <Row title="Coloured levels">
           <Segmented<Colorize>
             label="Coloured levels"
@@ -80,39 +85,42 @@ export function Appearance() {
             onChange={(v) => updateSettings((s) => (s.indicators.colorize = v), 0)}
           />
         </Row>
-        <Row stack title="Icon style">
-          <Tiles
-            label="Icon style"
-            columns={4}
-            value={a().iconSet}
-            options={ICON_SETS}
-            preview={(v) => (
-              <Show when={v !== "hidden"} fallback={<span class="strip-value">61%</span>}>
-                <StripIcon set={v} kind="mouse" percent={61} />
-                <StripIcon set={v} kind="headset" percent={47} />
-              </Show>
-            )}
-            onChange={(v) => updateSettings((s) => (s.appearance.iconSet = v), 0)}
-          />
-        </Row>
-        <Row stack title="Charging mark">
-          <Tiles
-            label="Charging mark"
-            columns={5}
-            value={ind().chargeMark}
-            options={CHARGE_MARKS}
-            preview={(v) => (
-              <>
-                <span class="strip-value">61%</span>
-                <ChargeIcon mark={v} />
-              </>
-            )}
-            onChange={(v) => updateSettings((s) => (s.indicators.chargeMark = v), 0)}
-          />
-        </Row>
+        {/* The strip's icons; Linux shows tray icons only until the panel applets exist. */}
+        <Show when={!isLinux()}>
+          <Row stack title="Icon style">
+            <Tiles
+              label="Icon style"
+              columns={4}
+              value={a().iconSet}
+              options={ICON_SETS}
+              preview={(v) => (
+                <Show when={v !== "hidden"} fallback={<span class="strip-value">61%</span>}>
+                  <StripIcon set={v} kind="mouse" percent={61} />
+                  <StripIcon set={v} kind="headset" percent={47} />
+                </Show>
+              )}
+              onChange={(v) => updateSettings((s) => (s.appearance.iconSet = v), 0)}
+            />
+          </Row>
+          <Row stack title="Charging mark">
+            <Tiles
+              label="Charging mark"
+              columns={5}
+              value={ind().chargeMark}
+              options={CHARGE_MARKS}
+              preview={(v) => (
+                <>
+                  <span class="strip-value">61%</span>
+                  <ChargeIcon mark={v} />
+                </>
+              )}
+              onChange={(v) => updateSettings((s) => (s.indicators.chargeMark = v), 0)}
+            />
+          </Row>
+        </Show>
       </Section>
 
-      <Show when={knownDevices().length > 0}>
+      <Show when={!isLinux() && knownDevices().length > 0}>
         <Section title="Icon per device">
           <For each={knownDevices()}>
             {(d) => (
@@ -164,7 +172,7 @@ export function Appearance() {
               r.readAsDataURL(file);
             };
             return (
-              <Row title={d.name} hint="PNG or SVG for the dashboard. The taskbar uses the icons chosen above.">
+              <Row title={d.name} hint={isLinux() ? "PNG or SVG for the dashboard." : "PNG or SVG for the dashboard. The taskbar uses the icons chosen above."}>
                 <div class="icon-picker">
                   <span class="device-icon">
                     <DeviceGlyph device={d} size={20} />

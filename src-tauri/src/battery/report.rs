@@ -66,7 +66,7 @@ mod tests {
 
     #[test]
     fn names_and_ids_are_left_out() {
-        let d = Scanned { id: "bt:secret".into(), name: "Jane's Earbuds".into(), kind: DeviceKind::Headset, connected: true, reading: Some(Reading::Percent(80)) };
+        let d = Scanned { id: "bt:secret".into(), name: "Jane's Earbuds".into(), kind: DeviceKind::Headset, connected: true, reading: Some(Reading::Percent(80)), charging: false };
         let text = describe_scanned(&[d]);
         assert!(!text.contains("Jane") && !text.contains("secret"), "{text}");
         assert!(text.contains("Headset: connected, 80%"));

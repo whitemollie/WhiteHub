@@ -17,12 +17,8 @@ struct FileLogger {
 static LOGGER: std::sync::OnceLock<FileLogger> = std::sync::OnceLock::new();
 
 fn timestamp() -> String {
-    let t = unsafe {
-        let mut t = std::mem::zeroed();
-        windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut t);
-        t
-    };
-    format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}.{:03}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, t.wMilliseconds)
+    let t = crate::platform::now_local();
+    format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}.{:03}", t.year, t.month, t.day, t.hour, t.minute, t.second, t.millis)
 }
 
 impl log::Log for FileLogger {

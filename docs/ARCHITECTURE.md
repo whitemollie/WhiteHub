@@ -2,7 +2,7 @@
 
 How WhiteHub 0.2.5 is built. Reasons: [DECISIONS.md](DECISIONS.md). Device protocols: [PROTOCOLS.md](PROTOCOLS.md).
 
-One Windows process in Rust (Tauri 2). The user interface (SolidJS, TypeScript, Vite) runs in WebView2, which exists only while the window is open.
+One process in Rust (Tauri 2) for Windows and Linux. The user interface (SolidJS, TypeScript, Vite) runs in WebView2 or WebKitGTK, which exists only while the window is open. Everything that differs between the systems is in `platform/`.
 
 ```mermaid
 flowchart LR
@@ -39,17 +39,20 @@ flowchart LR
 | `battery/provider.rs` | `Provider` trait: one specific HID device |
 | `battery/wlmouse.rs`, `hyperx.rs` | The two providers |
 | `battery/scanner.rs` | `Scanner` trait: finds any number of devices |
-| `battery/bluetooth.rs`, `xinput.rs` | The two scanners |
+| `battery/bluetooth.rs`, `xinput.rs` | The two Windows scanners |
 | `battery/report.rs` | Text of a device request |
 | `indicators.rs` | Turns snapshots into strip items and tray levels |
-| `shell/mod.rs` | Strip window, embedding, tooltips, Windows messages |
+| `shell/mod.rs` | Strip model and shell events shared by all platforms |
 | `shell/render.rs` | Draws the strip, the device tray icons and the logo in the tray |
 | `shell/icons.rs` | Strip icons and charging marks drawn as shapes |
 | `tray.rs` | Notification-area icons |
 | `window.rs` | Window: creation, placement, reveal, fade, destruction |
 | `commands.rs` | Everything the window may call |
 | `settings.rs` | Defaults, validation, loading and saving |
-| `notifications.rs`, `logging.rs`, `autostart.rs`, `system.rs` | Toasts, log file, Run key, Windows facts |
+| `notifications.rs`, `logging.rs` | Toasts, log file |
+| `platform/mod.rs` | Chooses the platform; shared platform types |
+| `platform/windows/` | System facts, time, Run key, fonts, window cloak and fade, taskbar strip and Windows messages (`taskbar.rs`) |
+| `platform/linux/` | System facts, time, XDG autostart, fontconfig fonts, window helpers; no panel strip yet, tray icons instead |
 
 ## Battery data
 

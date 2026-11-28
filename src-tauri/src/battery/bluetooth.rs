@@ -8,7 +8,7 @@ use super::{
     scanner::{Reading, Scanned, Scanner},
     DeviceKind,
 };
-use crate::system::wide;
+use crate::platform::wide;
 use std::collections::{BTreeMap, HashSet};
 use windows_sys::{
     core::GUID,
@@ -156,6 +156,7 @@ fn merge(nodes: Vec<Node>, mice: &HashSet<String>, keyboards: &HashSet<String>) 
                 kind,
                 connected: nodes.iter().any(|n| n.is_device && n.connected == Some(true)),
                 reading: battery.map(Reading::Percent),
+                charging: false,
             })
         })
         .collect()
@@ -194,7 +195,7 @@ mod tests {
         let dev = Node { name: Some("Earbuds".into()), connected: Some(true), class_of_device: Some(0x240418), ..node("a", true) };
         let hfp = Node { battery: Some(80), ..node("a", false) };
         let got = merge(vec![hfp, dev], &HashSet::new(), &HashSet::new());
-        assert_eq!(got, [Scanned { id: "bt:a".into(), name: "Earbuds".into(), kind: DeviceKind::Headset, connected: true, reading: Some(Reading::Percent(80)) }]);
+        assert_eq!(got, [Scanned { id: "bt:a".into(), name: "Earbuds".into(), kind: DeviceKind::Headset, connected: true, reading: Some(Reading::Percent(80)), charging: false }]);
     }
 
     #[test]

@@ -47,19 +47,7 @@ pub fn status_label(s: &DeviceSnapshot) -> String {
 
 /// Local wall-clock "HH:MM" for a Unix-millisecond timestamp.
 pub fn local_time(ms: u64) -> String {
-    use windows_sys::Win32::{
-        Foundation::{FILETIME, SYSTEMTIME},
-        System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime},
-    };
-    let ticks = (ms + 11_644_473_600_000) * 10_000; // 100 ns since 1601
-    let ft = FILETIME { dwLowDateTime: ticks as u32, dwHighDateTime: (ticks >> 32) as u32 };
-    unsafe {
-        let (mut utc, mut local): (SYSTEMTIME, SYSTEMTIME) = (std::mem::zeroed(), std::mem::zeroed());
-        if FileTimeToSystemTime(&ft, &mut utc) == 0 || SystemTimeToTzSpecificLocalTime(std::ptr::null(), &utc, &mut local) == 0 {
-            return "--:--".into();
-        }
-        format!("{:02}:{:02}", local.wHour, local.wMinute)
-    }
+    crate::platform::local_from_unix_ms(ms).map_or_else(|| "--:--".into(), |t| format!("{:02}:{:02}", t.hour, t.minute))
 }
 
 /// Battery value as text, e.g. "64%" or "Low".
