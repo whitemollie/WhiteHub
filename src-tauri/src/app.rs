@@ -41,8 +41,9 @@ impl AppState {
     pub fn settings(&self) -> Settings {
         self.settings.lock().map(|s| s.clone()).unwrap_or_default()
     }
+    /// The shell's own answer when it has one (Linux applets), else the last reported state.
     pub fn strip_available(&self) -> Option<bool> {
-        self.strip_available.lock().ok().and_then(|s| *s)
+        self.shell.available().or_else(|| self.strip_available.lock().ok().and_then(|s| *s))
     }
 }
 
@@ -62,6 +63,7 @@ pub fn run() {
             commands::export_diagnostics,
             commands::open_logs_folder,
             commands::quit,
+            commands::add_to_panel,
         ])
         .setup(|app| {
             setup(app.handle())?;
@@ -110,7 +112,6 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         &settings,
         Box::new(move |snaps, events| on_devices(&h, snaps, events)),
     );
-    let strip_available = shell.available();
     let trays = tray::create(app)?;
     app.manage(TrayState(Mutex::new(Some(trays))));
     app.manage(AppState {
@@ -119,7 +120,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         manager,
         shell,
         log_dir,
-        strip_available: Mutex::new(strip_available),
+        strip_available: Mutex::new(None),
         light_taskbar: AtomicBool::new(shell::taskbar_is_light()),
     });
     refresh_indicators(app);

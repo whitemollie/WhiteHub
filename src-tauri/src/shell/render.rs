@@ -76,6 +76,11 @@ pub struct Fonts {
     icons: Option<FontRef<'static>>,
 }
 
+/// Whether the system has a font with device glyphs (Windows only).
+pub fn has_icon_font() -> bool {
+    fonts().is_some_and(|f| f.icons.is_some())
+}
+
 /// First font of `names` that loads and parses.
 fn first_font(names: &[&str]) -> Option<FontRef<'static>> {
     names.iter().find_map(|f| system_fonts::load(f).and_then(|b| FontRef::try_from_slice(b).ok()))
@@ -205,6 +210,7 @@ impl Canvas {
     }
 
     /// Premultiplied BGRA for `UpdateLayeredWindow`. `min_alpha` keeps empty pixels hit-testable.
+    #[cfg_attr(not(windows), allow(dead_code))] // Windows strip window; tests use it everywhere.
     pub fn to_bgra_premultiplied(&self, min_alpha: u8) -> Vec<u8> {
         let mut out = Vec::with_capacity(self.px.len() * 4);
         for p in &self.px {
@@ -281,6 +287,7 @@ pub struct StripItem {
     pub tooltip: String,
 }
 
+#[cfg_attr(not(windows), allow(dead_code))] // Windows strip window; tests use it everywhere.
 pub struct RenderedStrip {
     pub bgra: Vec<u8>,
     pub w: u32,
@@ -292,7 +299,21 @@ pub struct RenderedStrip {
 /// Height of the strip's digits in logical pixels.
 const DIGIT_HEIGHT: f32 = 10.7;
 
+#[cfg_attr(not(windows), allow(dead_code))] // Windows strip window; tests use it everywhere.
 pub fn render_strip(items: &[StripItem], height: u32, scale: f32, fg: [u8; 3]) -> Option<RenderedStrip> {
+    let (c, regions) = draw_strip(items, height, scale, fg)?;
+    Some(RenderedStrip { bgra: c.to_bgra_premultiplied(1), w: c.w, h: height, regions })
+}
+
+/// The strip as straight RGBA with its width and height, for panel applets.
+#[cfg(target_os = "linux")]
+pub fn render_strip_rgba(items: &[StripItem], height: u32, scale: f32, fg: [u8; 3]) -> Option<(Vec<u8>, u32, u32)> {
+    let (c, _) = draw_strip(items, height, scale, fg)?;
+    Some((c.to_rgba(), c.w, height))
+}
+
+/// Draws the strip; also returns the horizontal extent of each item.
+fn draw_strip(items: &[StripItem], height: u32, scale: f32, fg: [u8; 3]) -> Option<(Canvas, Vec<(i32, i32)>)> {
     let f = fonts()?;
     let mid = height as f32 / 2.0;
     let (size, icon_size) = (size_for_digits(&f.strip, DIGIT_HEIGHT * scale), 14.0 * scale);
@@ -341,7 +362,7 @@ pub fn render_strip(items: &[StripItem], height: u32, scale: f32, fg: [u8; 3]) -
         }
         regions.push((start as i32 - (gap_item / 2.0) as i32, (x + gap_item / 2.0) as i32));
     }
-    Some(RenderedStrip { bgra: c.to_bgra_premultiplied(1), w, h: height, regions })
+    Some((c, regions))
 }
 
 /// Tray icon: battery number with a level bar underneath (fallback indicator).

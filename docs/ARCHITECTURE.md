@@ -52,7 +52,9 @@ flowchart LR
 | `notifications.rs`, `logging.rs` | Toasts, log file |
 | `platform/mod.rs` | Chooses the platform; shared platform types |
 | `platform/windows/` | System facts, time, Run key, fonts, window cloak and fade, taskbar strip and Windows messages (`taskbar.rs`) |
-| `platform/linux/` | System facts, time, XDG autostart, fontconfig fonts, window helpers; no panel strip yet, tray icons instead |
+| `platform/linux/` | System facts, time, XDG autostart, fontconfig fonts, window helpers; events from udev, logind, UPower and the panel colours (`taskbar.rs`); D-Bus service for the panel applets (`panel.rs`) |
+| `battery/upower.rs` | Linux scanner: Bluetooth devices and controllers through UPower |
+| `src-tauri/linux/` | udev rule, package scripts, KDE Plasma widget, GNOME Shell extension |
 
 ## Battery data
 
@@ -86,6 +88,10 @@ Fixed devices keep their last value in the indicators; discovered ones disappear
 A layered child window of `Shell_TrayWnd`, left of `TrayNotifyWnd`, filled with `UpdateLayeredWindow`. It follows the notification area through a WinEvent hook and redraws on theme, resolution and DPI changes. Embedding is tried up to 15 times, 2 s apart, and again after Explorer restarts (`TaskbarCreated`). If it fails, or if the user prefers it, tray icons per device are shown instead.
 
 A hidden top-level window on the same thread receives the broadcasts for device changes and resume.
+
+### Linux
+
+The strip is shown by a KDE Plasma widget or a GNOME Shell extension. WhiteHub draws it and offers it on the session bus as `com.whitehub.Panel` (see `panel.rs`): an applet registers, asks for a picture at the panel's height and text colour, and draws it again on the `Changed` signal; a click opens the window. While an applet is registered, the device tray icons are hidden.
 
 ## Window
 

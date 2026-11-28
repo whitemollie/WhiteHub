@@ -34,12 +34,24 @@
     },
     "linux": {
       "deb": {
-        "files": { "/usr/lib/udev/rules.d/70-whitehub.rules": "linux/70-whitehub.rules" },
+        "files": {
+          "/usr/lib/udev/rules.d/70-whitehub.rules": "linux/70-whitehub.rules",
+          "/usr/share/plasma/plasmoids/com.whitehub.panel/metadata.json": "linux/plasma/com.whitehub.panel/metadata.json",
+          "/usr/share/plasma/plasmoids/com.whitehub.panel/contents/ui/main.qml": "linux/plasma/com.whitehub.panel/contents/ui/main.qml",
+          "/usr/share/gnome-shell/extensions/whitehub@whitemollie.github.io/metadata.json": "linux/gnome/whitehub@whitemollie.github.io/metadata.json",
+          "/usr/share/gnome-shell/extensions/whitehub@whitemollie.github.io/extension.js": "linux/gnome/whitehub@whitemollie.github.io/extension.js"
+        },
         "postInstallScript": "linux/postinst.sh",
         "postRemoveScript": "linux/postrm.sh"
       },
       "rpm": {
-        "files": { "/usr/lib/udev/rules.d/70-whitehub.rules": "linux/70-whitehub.rules" },
+        "files": {
+          "/usr/lib/udev/rules.d/70-whitehub.rules": "linux/70-whitehub.rules",
+          "/usr/share/plasma/plasmoids/com.whitehub.panel/metadata.json": "linux/plasma/com.whitehub.panel/metadata.json",
+          "/usr/share/plasma/plasmoids/com.whitehub.panel/contents/ui/main.qml": "linux/plasma/com.whitehub.panel/contents/ui/main.qml",
+          "/usr/share/gnome-shell/extensions/whitehub@whitemollie.github.io/metadata.json": "linux/gnome/whitehub@whitemollie.github.io/metadata.json",
+          "/usr/share/gnome-shell/extensions/whitehub@whitemollie.github.io/extension.js": "linux/gnome/whitehub@whitemollie.github.io/extension.js"
+        },
         "postInstallScript": "linux/postinst.sh",
         "postRemoveScript": "linux/postrm.sh"
       }

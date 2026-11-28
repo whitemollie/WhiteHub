@@ -28,6 +28,8 @@ npm run tauri build -- --bundles deb               # or rpm, appimage
 
 The packages install `src-tauri/linux/70-whitehub.rules`, which lets the user at the screen open the supported receivers. Without a package, copy it to `/etc/udev/rules.d/` and run `sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw`.
 
+The packages also install the panel applets: on KDE Plasma add the widget "WhiteHub" to the panel, on GNOME enable the extension "WhiteHub" in Extensions. To try a changed widget without a package, copy `src-tauri/linux/plasma/com.whitehub.panel` to `~/.local/share/plasma/plasmoids/` and restart the shell with `systemctl --user restart plasma-plasmashell`.
+
 ## Add a device
 
 Protocols of the supported devices: [docs/PROTOCOLS.md](docs/PROTOCOLS.md).

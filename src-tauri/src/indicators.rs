@@ -4,7 +4,7 @@ use crate::{
     settings::{Colorize, IconSet, Settings},
     shell::{
         icons::Shape,
-        render::{StripIcon, StripItem, GLYPH_BLUETOOTH, GLYPH_GAMEPAD, GLYPH_HEADPHONE, GLYPH_HEADSET, GLYPH_KEYBOARD, GLYPH_MOUSE},
+        render::{has_icon_font, StripIcon, StripItem, GLYPH_BLUETOOTH, GLYPH_GAMEPAD, GLYPH_HEADPHONE, GLYPH_HEADSET, GLYPH_KEYBOARD, GLYPH_MOUSE},
     },
 };
 
@@ -83,6 +83,8 @@ fn strip_icon(set: IconSet, s: &DeviceSnapshot) -> StripIcon {
         IconSet::Battery => StripIcon::Shape(Shape::Battery(approx(s))),
         IconSet::Ring => StripIcon::Shape(Shape::Ring(approx(s))),
         IconSet::Hidden => StripIcon::Hidden,
+        // Without the system's icon font (Linux) the drawn device shapes stand in.
+        IconSet::Fluent | IconSet::Alternate if !has_icon_font() => StripIcon::Shape(Shape::Filled(s.kind)),
         IconSet::Fluent | IconSet::Alternate => StripIcon::Glyph(match s.kind {
             DeviceKind::Mouse => GLYPH_MOUSE,
             DeviceKind::Keyboard => GLYPH_KEYBOARD,

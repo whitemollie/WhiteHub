@@ -1,12 +1,14 @@
-//! Linux shell integration. There is no strip in the panel yet, so tray icons stand in; panel
-//! applets for KDE Plasma and GNOME Shell will draw it later.
+//! Linux shell integration. The strip is shown by panel applets for KDE Plasma and GNOME Shell,
+//! which get it from the D-Bus service in `panel.rs`; without an applet, tray icons stand in.
 //!
 //! System events come from three threads that only wait, never poll:
 //! - `shell-udev`: hidraw devices added or removed (receivers plugged or unplugged);
 //! - `shell-system`: resume from sleep (logind `PrepareForSleep`) and devices UPower adds or removes;
 //! - `shell-session`: whether the panel is light or dark. KDE Plasma takes the panel colour from its
 //!   Plasma style, which may differ from the window colours; the XDG desktop portal reports only the
-//!   latter. GNOME's top bar is always dark.
+//!   latter. GNOME's top bar is always dark. This thread also notices applets that went away.
+use super::panel::{self, SharedState};
+pub use super::panel::add_to_panel;
 use crate::shell::{EventSink, ShellEvent, StripModel};
 use std::{
     os::fd::AsRawFd,
@@ -34,7 +36,7 @@ const KCONFIG_NOTIFY: &str = "org.kde.kconfig.notify";
 /// Light panel, as last determined.
 static LIGHT: AtomicBool = AtomicBool::new(false);
 
-type Sink = Arc<Mutex<EventSink>>;
+pub(super) type Sink = Arc<Mutex<EventSink>>;
 
 fn emit(sink: &Sink, e: ShellEvent) {
     if let Ok(s) = sink.lock() {
@@ -42,7 +44,18 @@ fn emit(sink: &Sink, e: ShellEvent) {
     }
 }
 
-pub struct Shell;
+/// Emits from a new thread. Used inside D-Bus method handlers: the event may lead back to a
+/// blocking D-Bus call, which must not run on the connection's own thread.
+pub(super) fn emit_later(sink: &Sink, e: ShellEvent) {
+    let sink = sink.clone();
+    std::thread::spawn(move || emit(&sink, e));
+}
+
+pub struct Shell {
+    shared: SharedState,
+    /// Connection that offers the panel service.
+    panel: Option<Connection>,
+}
 
 /// Whether the panel is light. Dark until the session thread has looked.
 pub fn taskbar_is_light() -> bool {
@@ -52,26 +65,47 @@ pub fn taskbar_is_light() -> bool {
 impl Shell {
     pub fn start(sink: EventSink) -> Self {
         let sink: Sink = Arc::new(Mutex::new(sink));
-        spawn("shell-udev", sink.clone(), watch_udev);
-        spawn("shell-system", sink.clone(), watch_system_bus);
-        spawn("shell-session", sink, watch_session_bus);
-        Shell
+        let shared = SharedState::default();
+        let panel = panel::serve(shared.clone(), sink.clone());
+        let s = sink.clone();
+        spawn("shell-udev", move || watch_udev(&s));
+        let s = sink.clone();
+        spawn("shell-system", move || watch_system_bus(&s));
+        let sh = shared.clone();
+        spawn("shell-session", move || watch_session_bus(&sink, &sh));
+        Shell { shared, panel }
     }
 
-    pub fn set_model(&self, _model: StripModel) {}
+    /// Stores the strip and tells the applets to render it again.
+    pub fn set_model(&self, model: StripModel) {
+        let revision = match self.shared.lock() {
+            Ok(mut s) if s.model != model => {
+                s.model = model;
+                s.revision = s.revision.wrapping_add(1);
+                s.revision
+            }
+            _ => return,
+        };
+        if let Some(conn) = &self.panel {
+            if let Err(e) = conn.emit_signal(None::<&str>, panel::PATH, panel::INTERFACE, "Changed", &(revision,)) {
+                log::warn!("[panel] cannot announce a change: {e}");
+            }
+        }
+    }
 
     /// The threads end with the process.
     pub fn shutdown(&self) {}
 
-    /// Known from the start: no strip, tray icons instead.
+    /// Whether a panel applet is registered right now. Asked each time, because an applet may
+    /// register before the app has finished starting.
     pub fn available(&self) -> Option<bool> {
-        Some(false)
+        Some(self.shared.lock().is_ok_and(|s| !s.clients.is_empty()))
     }
 }
 
-fn spawn(name: &'static str, sink: Sink, watch: fn(&Sink) -> Result<(), String>) {
+fn spawn(name: &'static str, watch: impl FnOnce() -> Result<(), String> + Send + 'static) {
     let started = std::thread::Builder::new().name(name.into()).spawn(move || {
-        if let Err(e) = watch(&sink) {
+        if let Err(e) = watch() {
             log::warn!("[{name}] stopped: {e}");
         }
     });
@@ -146,7 +180,7 @@ fn read_scheme(conn: &Connection) -> Option<u32> {
     scheme_of(&v)
 }
 
-fn desktop_is(name: &str) -> bool {
+pub(super) fn desktop_is(name: &str) -> bool {
     std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|d| d.split(':').any(|d| d.eq_ignore_ascii_case(name)))
 }
 
@@ -218,23 +252,38 @@ fn plasmarc_rule() -> zbus::Result<MatchRule<'static>> {
     Ok(MatchRule::builder().msg_type(Type::Signal).interface(KCONFIG_NOTIFY)?.member("ConfigChanged")?.path("/plasmarc")?.build())
 }
 
-/// Follows the panel between light and dark.
-fn watch_session_bus(sink: &Sink) -> Result<(), String> {
-    if desktop_is("GNOME") {
-        return Ok(());
-    }
+/// Follows the panel between light and dark, and notices applets whose connection closed.
+fn watch_session_bus(sink: &Sink, shared: &SharedState) -> Result<(), String> {
+    // GNOME's top bar stays dark in both schemes.
+    let follow_colours = !desktop_is("GNOME");
     let conn = Connection::session().map_err(|e| e.to_string())?;
     let bus = DBusProxy::new(&conn).map_err(|e| e.to_string())?;
-    let portal = signal_rule(PORTAL, PORTAL_SETTINGS, "SettingChanged").map_err(|e| e.to_string())?;
-    for rule in [portal, plasmarc_rule().map_err(|e| e.to_string())?] {
+    let mut rules = vec![signal_rule("org.freedesktop.DBus", "org.freedesktop.DBus", "NameOwnerChanged").map_err(|e| e.to_string())?];
+    if follow_colours {
+        rules.push(signal_rule(PORTAL, PORTAL_SETTINGS, "SettingChanged").map_err(|e| e.to_string())?);
+        rules.push(plasmarc_rule().map_err(|e| e.to_string())?);
+    }
+    for rule in rules {
         bus.add_match_rule(rule).map_err(|e| e.to_string())?;
     }
-    let mut scheme = read_scheme(&conn);
-    set_light(sink, panel_is_light(scheme), true);
+    let mut scheme = None;
+    if follow_colours {
+        scheme = read_scheme(&conn);
+        set_light(sink, panel_is_light(scheme), true);
+    }
     for msg in MessageIterator::from(&conn) {
         let Ok(msg) = msg else { continue };
         let header = msg.header();
         match (header.interface().map(|i| i.as_str()), header.member().map(|m| m.as_str())) {
+            (Some("org.freedesktop.DBus"), Some("NameOwnerChanged")) => {
+                // (name, old owner, new owner): a unique name with no new owner has disconnected.
+                let Ok((name, _, new_owner)) = msg.body().deserialize::<(String, String, String)>() else { continue };
+                if new_owner.is_empty() && panel::client_gone(shared, &name) {
+                    log::info!("[panel] the shell with the applets left the bus, tray icons again");
+                    emit(sink, ShellEvent::StripAvailable(false));
+                }
+                continue;
+            }
             (Some(PORTAL_SETTINGS), Some("SettingChanged")) => {
                 let Ok((namespace, key, value)) = msg.body().deserialize::<(String, String, OwnedValue)>() else { continue };
                 if namespace == APPEARANCE && key == "color-scheme" {

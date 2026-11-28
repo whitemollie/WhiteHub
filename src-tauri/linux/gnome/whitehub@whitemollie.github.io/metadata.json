@@ -1,0 +1,7 @@
+{
+  "uuid": "whitehub@whitemollie.github.io",
+  "name": "WhiteHub",
+  "description": "Battery levels of wireless devices in the top bar, as the WhiteHub app shows them. Needs WhiteHub to be running.",
+  "shell-version": ["46", "47", "48", "49", "50"],
+  "url": "https://github.com/whitemollie/WhiteHub"
+}

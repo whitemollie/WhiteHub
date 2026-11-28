@@ -101,6 +101,7 @@ export const api = {
   exportDiagnostics: () => invoke<string>("export_diagnostics"),
   openLogsFolder: () => invoke<void>("open_logs_folder"),
   quit: () => invoke<void>("quit"),
+  addToPanel: () => invoke<string>("add_to_panel"),
   onDevices: (cb: (d: Device[]) => void): Promise<UnlistenFn> => listen<Device[]>("devices", (e) => cb(e.payload)),
   onSettings: (cb: (s: Settings) => void): Promise<UnlistenFn> => listen<Settings>("settings", (e) => cb(e.payload)),
   onNavigate: (cb: (page: string) => void): Promise<UnlistenFn> => listen<string>("navigate", (e) => cb(e.payload)),

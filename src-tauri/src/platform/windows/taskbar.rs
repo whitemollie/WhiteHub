@@ -34,6 +34,11 @@ const DBT_DEVNODES_CHANGED: usize = 0x0007;
 const PBT_APMRESUMEAUTOMATIC: usize = 0x0012;
 const MARGIN: f32 = 4.0;
 
+/// The strip is embedded by WhiteHub itself on Windows.
+pub fn add_to_panel() -> Result<String, String> {
+    Err("Not needed on Windows.".into())
+}
+
 pub struct Shell {
     owner: isize,
     model: Arc<Mutex<StripModel>>,
@@ -76,7 +81,7 @@ impl Shell {
         unsafe { PostMessageW(self.owner as HWND, WM_CLOSE, 0, 0) };
     }
 
-    /// Unknown until the shell thread reports whether embedding worked.
+    /// Unknown here; the shell thread reports whether embedding worked as an event.
     pub fn available(&self) -> Option<bool> {
         None
     }

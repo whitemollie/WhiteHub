@@ -1,6 +1,7 @@
 //! Linux: system facts, time, memory, files and the shell integration.
 pub mod autostart;
 pub mod fonts;
+mod panel;
 pub mod taskbar;
 pub mod window;
 

@@ -4698,6 +4698,7 @@ dependencies = [
  "hidapi",
  "libc",
  "log",
+ "png",
  "serde",
  "serde_json",
  "tauri",

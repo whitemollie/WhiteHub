@@ -1,0 +1,14 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": {
+    "Authors": [{ "Name": "whitemollie" }],
+    "Category": "System Information",
+    "Description": "Battery levels of wireless devices, as WhiteHub shows them",
+    "Icon": "whitehub",
+    "Id": "com.whitehub.panel",
+    "License": "GPL-3.0-only",
+    "Name": "WhiteHub",
+    "Version": "0.2.5"
+  },
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

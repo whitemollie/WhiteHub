@@ -1,7 +1,7 @@
-import { For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { api, type Colors, type Colorize, type IconSet, type IndicatorMode, type ThemeMode } from "../app/api";
 import { DEFAULTS } from "../app/format";
-import { isLinux, text } from "../app/platform";
+import { hasStrip, isLinux, text } from "../app/platform";
 import { state, updateSettings } from "../app/store";
 import { Button, ColorField, Row, Section, Segmented, Slider, Tiles } from "../components/Controls";
 import { DeviceGlyph } from "../components/DeviceCard";
@@ -59,7 +59,10 @@ export function Appearance() {
       </Section>
 
       <Section title={text().indicator}>
-        <Show when={!isLinux()}>
+        <Show when={isLinux()}>
+          <PanelApplet />
+        </Show>
+        <Show when={hasStrip()}>
           <StripPreview />
           <Row title="Style" hint="Strip next to the tray, or one tray icon per device.">
             <Segmented<IndicatorMode>
@@ -85,8 +88,8 @@ export function Appearance() {
             onChange={(v) => updateSettings((s) => (s.indicators.colorize = v), 0)}
           />
         </Row>
-        {/* The strip's icons; Linux shows tray icons only until the panel applets exist. */}
-        <Show when={!isLinux()}>
+        {/* The strip's icons; on Linux only while a panel applet shows the strip. */}
+        <Show when={hasStrip()}>
           <Row stack title="Icon style">
             <Tiles
               label="Icon style"
@@ -120,7 +123,7 @@ export function Appearance() {
         </Show>
       </Section>
 
-      <Show when={!isLinux() && knownDevices().length > 0}>
+      <Show when={hasStrip() && knownDevices().length > 0}>
         <Section title="Icon per device">
           <For each={knownDevices()}>
             {(d) => (
@@ -172,7 +175,7 @@ export function Appearance() {
               r.readAsDataURL(file);
             };
             return (
-              <Row title={d.name} hint={isLinux() ? "PNG or SVG for the dashboard." : "PNG or SVG for the dashboard. The taskbar uses the icons chosen above."}>
+              <Row title={d.name} hint={!hasStrip() ? "PNG or SVG for the dashboard." : "PNG or SVG for the dashboard. The taskbar uses the icons chosen above."}>
                 <div class="icon-picker">
                   <span class="device-icon">
                     <DeviceGlyph device={d} size={20} />
@@ -193,5 +196,30 @@ export function Appearance() {
         </For>
       </Section>
     </div>
+  );
+}
+
+/** Linux: adds the KDE Plasma widget next to the tray, or enables the GNOME Shell extension. */
+function PanelApplet() {
+  const [result, setResult] = createSignal<string | null>(null);
+  const add = async () => {
+    try {
+      setResult(await api.addToPanel());
+    } catch (e) {
+      setResult(String(e));
+    }
+  };
+  return (
+    <Row
+      title="Panel applet"
+      hint={
+        result() ??
+        (state.app?.stripAvailable
+          ? "The strip is shown in the panel. Use the button to move it next to the system tray."
+          : "Shows the strip in the panel: the KDE Plasma widget next to the system tray, or the GNOME Shell extension. Tray icons are used until then.")
+      }
+    >
+      <Button onClick={add}>Add to panel</Button>
+    </Row>
   );
 }

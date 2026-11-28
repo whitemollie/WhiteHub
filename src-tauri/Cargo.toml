@@ -27,6 +27,8 @@ libc = "0.2"
 zbus = "5"
 # Already used by hidapi; device add and remove events.
 udev = "0.9"
+# Already used by Tauri; pictures of the strip for the panel applets.
+png = "0.18"
 
 [target.'cfg(windows)'.dependencies]
 hidapi = { version = "2", default-features = false, features = ["windows-native"] }

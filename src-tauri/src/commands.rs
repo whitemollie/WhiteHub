@@ -83,6 +83,12 @@ pub fn window_ready(app: AppHandle) {
     window::reveal(&app, "ready");
 }
 
+/// Linux: adds the panel applet (KDE Plasma widget or GNOME Shell extension). Async: D-Bus call.
+#[tauri::command(async)]
+pub fn add_to_panel() -> Result<String, String> {
+    platform::taskbar::add_to_panel()
+}
+
 #[tauri::command]
 pub fn close_window(app: AppHandle) {
     window::close(&app);

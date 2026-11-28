@@ -5,6 +5,9 @@ export type Platform = "windows" | "linux";
 
 export const isLinux = () => state.app?.platform === "linux";
 
+/** Settings of the strip apply: always on Windows, on Linux while a panel applet shows it. */
+export const hasStrip = () => !isLinux() || state.app?.stripAvailable === true;
+
 const TEXT = {
   windows: {
     about: "Shows the battery levels of wireless devices on the Windows taskbar.",
@@ -30,9 +33,9 @@ const TEXT = {
     reported: "Reported by the system",
     forget: "Remove from WhiteHub. The device stays paired in the system.",
     kind: "Sets the icon, if the system reports the wrong type.",
-    showInIndicator: "Show in the tray",
+    showInIndicator: "Show in the panel",
     autostart: "Start at sign-in",
-    indicator: "Tray icons",
+    indicator: "Panel indicator",
   },
 };
 
