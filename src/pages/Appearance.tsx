@@ -5,7 +5,7 @@ import { hasStrip, isLinux, text } from "../app/platform";
 import { state, updateSettings } from "../app/store";
 import { Button, ColorField, Row, Section, Segmented, Slider, Tiles } from "../components/Controls";
 import { DeviceGlyph } from "../components/DeviceCard";
-import { CHARGE_MARKS, ChargeIcon, ICON_SETS, StripIcon, StripPreview } from "../components/StripIcons";
+import { CHARGE_MARKS, ChargeIcon, iconSets, shownSet, StripIcon, StripPreview } from "../components/StripIcons";
 
 const MAX_ICON_BYTES = 384 * 1024;
 
@@ -94,8 +94,8 @@ export function Appearance() {
             <Tiles
               label="Icon style"
               columns={4}
-              value={a().iconSet}
-              options={ICON_SETS}
+              value={shownSet(a().iconSet)}
+              options={iconSets()}
               preview={(v) => (
                 <Show when={v !== "hidden"} fallback={<span class="strip-value">61%</span>}>
                   <StripIcon set={v} kind="mouse" percent={61} />
@@ -132,8 +132,8 @@ export function Appearance() {
                   compact
                   columns={8}
                   label={`Icon of ${d.name}`}
-                  value={state.settings!.devices[d.id].iconSet ?? "common"}
-                  options={[{ value: "common", label: "Same as above" }, ...ICON_SETS.filter((o) => o.value !== "alternate" || d.kind === "headset")]}
+                  value={((s) => (s ? shownSet(s) : "common"))(state.settings!.devices[d.id].iconSet)}
+                  options={[{ value: "common", label: "Same as above" }, ...iconSets().filter((o) => o.value !== "alternate" || d.kind === "headset")]}
                   preview={(v) => (v === "common" ? <span class="tile-auto">Auto</span> : v === "hidden" ? <span class="strip-value">%</span> : <StripIcon set={v} kind={d.kind} percent={61} />)}
                   onChange={(v) => updateSettings((s) => (s.devices[d.id].iconSet = v === "common" ? null : v), 0)}
                 />

@@ -2,6 +2,7 @@
 import { For, Match, Show, Switch } from "solid-js";
 import type { ChargeMark, Device, DeviceKind, IconSet } from "../app/api";
 import { barPercent, levelColor, valueText } from "../app/format";
+import { isLinux } from "../app/platform";
 import { deviceSettings, state } from "../app/store";
 
 const GLYPHS: Record<DeviceKind, string> = { mouse: "", keyboard: "", headset: "", gamepad: "", other: "" };
@@ -18,6 +19,15 @@ export const ICON_SETS: { value: IconSet; label: string }[] = [
   { value: "text", label: "Letters" },
   { value: "hidden", label: "Number only" },
 ];
+
+/** The glyph sets need the Windows icon font; elsewhere WhiteHub draws them as the filled shapes. */
+const needsIconFont = (set: IconSet) => set === "fluent" || set === "alternate";
+
+/** The set the strip actually draws on this system. */
+export const shownSet = (set: IconSet): IconSet => (isLinux() && needsIconFont(set) ? "filled" : set);
+
+/** Icon sets that look different on this system. */
+export const iconSets = () => (isLinux() ? ICON_SETS.filter((o) => !needsIconFont(o.value)) : ICON_SETS);
 
 export const CHARGE_MARKS: { value: ChargeMark; label: string }[] = [
   { value: "bolt", label: "Bolt" },
@@ -58,15 +68,16 @@ function FilledShape(props: { kind: DeviceKind }) {
 export function StripIcon(props: { set: IconSet; kind: DeviceKind; percent: number | null; color?: string }) {
   const percent = () => Math.min(100, Math.max(0, props.percent ?? 0));
   const fill = () => props.color ?? "currentColor";
+  const set = () => shownSet(props.set);
   return (
     <Switch>
-      <Match when={props.set === "fluent" || props.set === "alternate"}>
-        <span class="strip-glyph">{props.set === "alternate" && props.kind === "headset" ? HEADSET_GLYPH : GLYPHS[props.kind]}</span>
+      <Match when={needsIconFont(set())}>
+        <span class="strip-glyph">{set() === "alternate" && props.kind === "headset" ? HEADSET_GLYPH : GLYPHS[props.kind]}</span>
       </Match>
-      <Match when={props.set === "filled"}>
+      <Match when={set() === "filled"}>
         <FilledShape kind={props.kind} />
       </Match>
-      <Match when={props.set === "battery"}>
+      <Match when={set() === "battery"}>
         <svg width="20" height="15" viewBox="0 0 21 16" fill="currentColor">
           <rect x=".8" y="3.6" width="17" height="8.8" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.5" />
           <rect x="18.8" y="6.2" width="1.8" height="3.6" rx=".8" />
@@ -75,13 +86,13 @@ export function StripIcon(props: { set: IconSet; kind: DeviceKind; percent: numb
           </Show>
         </svg>
       </Match>
-      <Match when={props.set === "ring"}>
+      <Match when={set() === "ring"}>
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke-width="2.4">
           <circle cx="8" cy="8" r="5.8" stroke="currentColor" stroke-opacity=".28" />
           <circle cx="8" cy="8" r="5.8" stroke={fill()} stroke-dasharray={`${(RING * percent()) / 100} ${RING}`} transform="rotate(-90 8 8)" />
         </svg>
       </Match>
-      <Match when={props.set === "text"}>
+      <Match when={set() === "text"}>
         <span class="strip-letter">{LETTERS[props.kind]}</span>
       </Match>
     </Switch>

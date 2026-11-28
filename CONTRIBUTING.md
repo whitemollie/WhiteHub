@@ -23,8 +23,10 @@ Tested on Kubuntu 26.04 (KDE Plasma, Wayland). Code that differs between the sys
 sudo apt install build-essential pkg-config curl file libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
   libayatana-appindicator3-dev librsvg2-dev libudev-dev nodejs npm
 npm ci
-npm run tauri build -- --bundles deb               # or rpm, appimage
+npm run tauri build -- --bundles deb,rpm           # appimage downloads extra tools
 ```
+
+Release builds are made with `RUSTFLAGS="--remap-path-prefix=$HOME/.cargo=cargo --remap-path-prefix=$PWD=whitehub"`, so that they contain no local folder names.
 
 The packages install `src-tauri/linux/70-whitehub.rules`, which lets the user at the screen open the supported receivers. Without a package, copy it to `/etc/udev/rules.d/` and run `sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw`.
 
