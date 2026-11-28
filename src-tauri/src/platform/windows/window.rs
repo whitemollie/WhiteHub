@@ -19,6 +19,8 @@ use windows_sys::Win32::{
 /// Layered windows can fade; translucent ones use the acrylic backdrop instead.
 pub const CAN_FADE: bool = true;
 pub const CAN_BE_TRANSLUCENT: bool = true;
+/// Windows rounds the corners of the window itself.
+pub const PAGE_DRAWS_FRAME: bool = false;
 
 /// Work area of the monitor under the cursor (the user just clicked the taskbar there).
 pub fn cursor_work_area(_app: &AppHandle) -> Option<WorkArea> {

@@ -105,4 +105,6 @@ export const api = {
   onDevices: (cb: (d: Device[]) => void): Promise<UnlistenFn> => listen<Device[]>("devices", (e) => cb(e.payload)),
   onSettings: (cb: (s: Settings) => void): Promise<UnlistenFn> => listen<Settings>("settings", (e) => cb(e.payload)),
   onNavigate: (cb: (page: string) => void): Promise<UnlistenFn> => listen<string>("navigate", (e) => cb(e.payload)),
+  /** Linux: the window is about to close (true) or was reopened while closing (false). */
+  onClosing: (cb: (closing: boolean) => void): Promise<UnlistenFn> => listen<boolean>("closing", (e) => cb(e.payload)),
 };

@@ -61,3 +61,19 @@ Black tile included, as everywhere else. It looks the same on dark and light tas
 
 ### 20. Icons beyond the system font are drawn as shapes (0.2.4)
 System fonts have no filled icons, batteries with a level or rings. Shapes are sharp at every scale and need no bundled files. The outline style stays the default. **Cost:** the previews in the window repeat the coordinates.
+
+### 21. One program for Windows and Linux (Linux port)
+Everything that differs between the systems is in `platform/`; devices, settings, drawing and the window are shared. The Windows code moved there unchanged. **Cost:** both systems must be built and tested for every change.
+
+### 22. Linux reads Bluetooth and controller levels from UPower (Linux port)
+UPower is the service behind the battery the desktop shows, as Windows is on Windows: nothing is sent to devices. IDs are the hashed serial with the machine ID, so they reveal no address. **Cost:** only devices whose level UPower knows appear.
+
+### 23. Linux receivers are opened through a udev rule for their exact IDs (Linux port)
+hidraw devices belong to root by default. The rule gives the user at the screen access to the listed receivers only, nothing else. **Cost:** a receiver chosen by product ID needs its own rule; AppImage cannot install it.
+
+### 24. The Linux strip is drawn by WhiteHub and shown by panel applets (Linux port)
+Linux has no shared taskbar to embed into. WhiteHub renders the same strip as on Windows into a PNG and offers it on D-Bus; a Plasma widget and a GNOME extension only show it. All icon styles stay identical and the applets stay small. **Cost:** two applets to maintain; other desktops get tray icons.
+
+### 25. On Linux the page draws the window frame and fades (Linux port)
+Desktops do not round or fade undecorated windows, so the window is transparent and the page draws the rounded border and the fades. **Cost:** no system shadow around the window.
+

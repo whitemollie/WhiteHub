@@ -1,5 +1,12 @@
 # What's new
 
+## Unreleased
+
+- Linux: KDE Plasma and GNOME, with the battery strip in the panel through a widget or an extension and tray icons elsewhere
+- Linux: 2.4 GHz receivers through a udev rule, Bluetooth devices and controllers through UPower
+- Linux: device, sleep and panel colour changes are followed at once; .deb and .rpm packages
+- Linux: rounded window with fades, texts and settings for the system
+
 ## 0.2.5 — 2026-11-25
 
 - Black and white accent instead of blue; calmer strip previews in the light theme

@@ -1,4 +1,4 @@
-import { createEffect, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
+import { createEffect, createSignal, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
 import { api } from "./app/api";
 import { page, saveError, state } from "./app/store";
 import { applyTheme } from "./app/theme";
@@ -14,6 +14,11 @@ export function App() {
   let content!: HTMLElement;
 
   createEffect(() => state.settings && applyTheme(state.settings));
+  // Linux: the page draws the window's rounded frame and its fades (see styles, data-platform).
+  createEffect(() => state.app && (document.documentElement.dataset.platform = state.app.platform));
+  const [closing, setClosing] = createSignal(false);
+  const unlistenClosing = api.onClosing(setClosing);
+  onCleanup(() => void unlistenClosing.then((f) => f()));
   // The window keeps one size, so every page starts at its top.
   createEffect(on(page, () => content.scrollTo(0, 0), { defer: true }));
 
@@ -40,7 +45,7 @@ export function App() {
   });
 
   return (
-    <div class="shell">
+    <div class="shell" classList={{ closing: closing() }}>
       <header class="titlebar" data-tauri-drag-region>
         <div class="brand" data-tauri-drag-region>
           <LogoMark size={16} />

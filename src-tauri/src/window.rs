@@ -96,6 +96,9 @@ fn open_on_main(app: &AppHandle, page: Option<String>) {
         // Still loading: it reveals itself. Closing: reuse the window that is fading out.
         if !loading {
             PHASE.store(SHOWN, Ordering::SeqCst);
+            if native::PAGE_DRAWS_FRAME {
+                let _ = w.emit("closing", false);
+            }
             if FADES.load(Ordering::SeqCst) {
                 if let Some(h) = native::handle(&w) {
                     h.set_alpha(255);
@@ -125,11 +128,13 @@ fn open_on_main(app: &AppHandle, page: Option<String>) {
         .shadow(true)
         .visible(false)
         .focused(true)
-        .transparent(translucent)
+        .transparent(translucent || native::PAGE_DRAWS_FRAME)
         // The popup only ever shows the bundled UI.
         .on_navigation(|url| matches!(url.scheme(), "tauri" | "about") || url.host_str() == Some("tauri.localhost") || (cfg!(debug_assertions) && url.host_str() == Some("localhost")));
     b = if translucent {
         b.effects(EffectsBuilder::new().effect(Effect::Acrylic).build())
+    } else if native::PAGE_DRAWS_FRAME {
+        b.background_color(Color(0, 0, 0, 0))
     } else {
         b.background_color(background(&settings))
     };
@@ -225,9 +230,14 @@ pub fn close(app: &AppHandle) {
             return; // already fading out
         }
         let fade = native::handle(&w).filter(|_| FADES.load(Ordering::SeqCst) && was == SHOWN);
+        // Where the window cannot fade, the page fades its content out.
+        let page_fade = native::PAGE_DRAWS_FRAME && was == SHOWN;
+        if page_fade {
+            let _ = w.emit("closing", true);
+        }
         let generation = GENERATION.load(Ordering::SeqCst);
         std::thread::spawn(move || {
-            let duration = if fade.is_some() { FADE_OUT } else { Duration::from_millis(1) };
+            let duration = if fade.is_some() || page_fade { FADE_OUT } else { Duration::from_millis(1) };
             let done = animate(duration, CLOSING, generation, |t| {
                 if let Some(h) = fade {
                     h.set_alpha(((1.0 - t) * 255.0).round() as u8);

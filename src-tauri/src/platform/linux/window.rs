@@ -6,6 +6,9 @@ use tauri::{AppHandle, WebviewWindow};
 
 pub const CAN_FADE: bool = false;
 pub const CAN_BE_TRANSLUCENT: bool = false;
+/// The window is transparent and the page draws its rounded corners, border and fades, because
+/// desktops do not round undecorated windows.
+pub const PAGE_DRAWS_FRAME: bool = true;
 
 /// Work area of the monitor under the cursor. Wayland does not tell applications where the
 /// cursor is; then nothing is returned and the window is placed by the compositor.
